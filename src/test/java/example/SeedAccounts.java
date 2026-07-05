@@ -19,7 +19,7 @@ public class SeedAccounts {
     private static final String FETCH_ACC_URL = BASE_URL + "/api/fetch-all-accounts";
     private static final String SET_PIN_URL = BASE_URL + "/api/set-pin";
 
-    private static final int USER_COUNT = intProp("users", 1000);
+    private static final int USER_COUNT = intProp("users", 2000);
     private static final double SEED_BALANCE = doubleProp("seedBalance", 50000.0);
     private static final String PASSWORD = prop("password", "Password@123");
     private static final String TX_PIN = prop("txPin", "1234");

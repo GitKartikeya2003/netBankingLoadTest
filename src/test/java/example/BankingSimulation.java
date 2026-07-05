@@ -25,6 +25,9 @@ import static io.gatling.javaapi.core.CoreDsl.StringBody;
 import static io.gatling.javaapi.http.HttpDsl.http;
 import static io.gatling.javaapi.http.HttpDsl.status;
 
+import static io.gatling.javaapi.core.CoreDsl.constantConcurrentUsers;
+import static io.gatling.javaapi.core.CoreDsl.rampConcurrentUsers;
+
 public class BankingSimulation extends io.gatling.javaapi.core.Simulation {
 
     private static final String BASE_URL = prop("baseUrl", "http://localhost:8080");
@@ -32,7 +35,8 @@ public class BankingSimulation extends io.gatling.javaapi.core.Simulation {
     private static final String TRANSFER_URL = "/api/transaction";
     private static final String FETCH_ACCOUNTS_URL = "/api/fetch-all-accounts";
 
-    private static final int USERS = intProp("users", 1000);
+    // private static final int USERS = intProp("users", 1000);
+    private static final int USERS = intProp("users", 100);
     private static final int RAMP_SECONDS = intProp("rampSeconds", 300);
     private static final int TRANSACTIONS_PER_USER = intProp("transactionsPerUser", 1);
 
@@ -43,7 +47,7 @@ public class BankingSimulation extends io.gatling.javaapi.core.Simulation {
     private static final double MAX_AMOUNT = doubleProp("maxAmount", 5000.0);
 
     private static final List<String> ACCOUNT_NUMBERS = loadAccountNumbers();
-    private static final FeederBuilder.FileBased<String> USERS_FEEDER = csv("accounts.csv").queue();
+    private static final FeederBuilder.FileBased<String> USERS_FEEDER = csv("accounts.csv").circular();
 
     HttpProtocolBuilder httpProtocol = http
             .baseUrl(BASE_URL)
@@ -107,16 +111,44 @@ public class BankingSimulation extends io.gatling.javaapi.core.Simulation {
                             .pause(Duration.ofMillis(200), Duration.ofMillis(600))
             );
 
+    //    {
+//        if (USERS > ACCOUNT_NUMBERS.size()) {
+//            throw new IllegalArgumentException(
+//                    "Requested users=" + USERS + " but accounts.csv only has "
+//                            + ACCOUNT_NUMBERS.size() + " accounts.");
+//        }
+//
+//        setUp(
+//                bankingScenario.injectOpen(
+//                        rampUsers(USERS).during(Duration.ofSeconds(RAMP_SECONDS))
+//                )
+//        )
+//                .protocols(httpProtocol)
+//                .assertions(
+//                        global().successfulRequests().percent().gte(95.0),
+//                        global().responseTime().percentile(95).lte(2000)
+//                );
+//    }
     {
-        if (USERS > ACCOUNT_NUMBERS.size()) {
+        if (ACCOUNT_NUMBERS.size() < USERS) {
             throw new IllegalArgumentException(
-                    "Requested users=" + USERS + " but accounts.csv only has "
-                            + ACCOUNT_NUMBERS.size() + " accounts.");
+                    "Need at least " + USERS + " accounts in accounts.csv for "
+                            + USERS + " concurrent users. Found only "
+                            + ACCOUNT_NUMBERS.size() + "."
+            );
         }
 
         setUp(
-                bankingScenario.injectOpen(
-                        rampUsers(USERS).during(Duration.ofSeconds(RAMP_SECONDS))
+                bankingScenario.injectClosed(
+
+                        // Ramp from 0 to 100 concurrent users
+                        rampConcurrentUsers(0)
+                                .to(USERS)
+                                .during(Duration.ofSeconds(RAMP_SECONDS)),
+
+                        // Keep 100 concurrent users active for 5 minutes
+                        constantConcurrentUsers(USERS)
+                                .during(Duration.ofMinutes(5))
                 )
         )
                 .protocols(httpProtocol)
